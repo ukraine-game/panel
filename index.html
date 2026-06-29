@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Система чистки панелей</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: #1e1e1e;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+            overflow: hidden;
+            user-select: none;
+            position: relative; /* Для абсолютного позиціювання елементів */
+        }
+
+        /* Блок балансу (зверху по центру) */
+        .balance-box {
+            position: absolute;
+            top: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 26px;
+            font-weight: 600;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 12px 30px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+            z-index: 10;
+        }
+
+        .balance-box span {
+            color: #4caf50;
+            margin-left: 5px;
+        }
+
+        /* Центральний блок: Панель + Прогрес-бар */
+        .center-content {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            width: 100%;
+            max-width: 460px; /* Максимальна ширина панелі */
+        }
+
+        /* Зона сонячної панелі */
+        .panel-area {
+            position: relative;
+            width: 100%;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            border-radius: 6px;
+            /* Видалено aspect-ratio, щоб картинка не обрізалась */
+        }
+
+        .panel-img {
+            width: 100%;
+            height: auto;
+            display: block; /* Усуває пустий простір знизу */
+            border-radius: 6px;
+            pointer-events: none;
+        }
+
+        .dirt-img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: fill; /* Бруд повністю накладеться на панель */
+            border-radius: 6px;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        /* Прогрес-бар внизу */
+        .progress-area {
+            position: relative;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .progress-bg-img {
+            width: 100%;
+            height: auto;
+            pointer-events: none;
+            display: block;
+        }
+
+        /* Обгортка для самої лінії заповнення (синьої) */
+        .progress-line-wrapper {
+            position: absolute;
+            bottom: 5%; /* Підлаштуйте відсоток, якщо лінія має бути вище/нижче на фоні progress.png */
+            left: 0;
+            width: 100%;
+            height: 3px; /* Товщина лінії */
+            background-color: rgba(0, 0, 0, 0.3);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background-image: url('img/line_h.png');
+            background-color: #3498db; /* Запасний колір, якщо картинки лінії немає */
+            background-size: cover;
+            background-position: left center;
+            /* Плавний перехід для рівномірного заповнення */
+            transition: width 0.18s ease-out;
+            will-change: width; 
+        }
+
+        /* Блок з ганчіркою (Збоку справа) */
+        .slot-wrapper {
+            position: absolute;
+            right: 10%; /* Відступ від правого краю */
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .slot-area {
+            width: 130px;
+            height: 150px;
+            background-image: url('img/item.png');
+            background-color: rgba(255,255,255,0.05); /* Запасний фон */
+            background-size: cover;
+            background-position: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: grab;
+            position: relative;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.6);
+            border-radius: 8px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            touch-action: none;
+        }
+
+        .slot-area:active {
+            cursor: grabbing;
+        }
+
+        .rag-original {
+            width: 75%;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+
+        /* Ганчірка під час перетягування */
+        .rag-dragging {
+            position: fixed;
+            width: 90px;
+            z-index: 9999;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            filter: drop-shadow(0 10px 15px rgba(0,0,0,0.6));
+        }
+
+        /* Адаптивність для смартфонів (менше 900px) */
+        @media (max-width: 900px) {
+            body {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+            }
+            .center-content {
+                position: relative;
+                top: auto;
+                left: auto;
+                transform: none;
+                width: 90%;
+            }
+            .slot-wrapper {
+                position: relative;
+                right: auto;
+                top: auto;
+                transform: none;
+                margin-top: 30px;
+            }
+            .balance-box {
+                top: 15px;
+                font-size: 20px;
+            }
+        }
+    
+.money-pop{animation:moneyPop .6s ease;}
+@keyframes moneyPop{0%{transform:scale(1)}35%{transform:scale(1.45);color:#7CFF73}100%{transform:scale(1)}}
+.money-float{position:absolute;left:50%;top:-5px;transform:translateX(-50%);color:#7CFF73;font-size:28px;font-weight:bold;pointer-events:none;animation:floatMoney 1.2s forwards}
+@keyframes floatMoney{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-55px)}}
+
+</style>
+</head>
+<body>
+
+    <div class="balance-box">
+        Ваш баланс: <span id="balance-val">0</span>$
+    </div>
+
+    <div class="center-content">
+        <div class="panel-area" id="panel-area">
+            <img src="img/bg.png" alt="Clean Panel" class="panel-img" draggable="false">
+            <img src="img/dirty.png" alt="Dirt Overlay" class="dirt-img" id="dirt-overlay" draggable="false">
+        </div>
+
+        <div class="progress-area">
+            <img src="img/progress.png" alt="Progress Text" class="progress-bg-img" draggable="false">
+            <div class="progress-line-wrapper">
+                <div class="progress-fill" id="progress-fill"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="slot-wrapper">
+        <div class="slot-area" id="slot-area">
+            <img src="img/rin.png" alt="Rag" class="rag-original" id="rag-original" draggable="false">
+        </div>
+    </div>
+
+    <audio id="wash-sound" src="wash_panel.mp3" preload="auto" loop></audio>
+
+    <script>
+        // --- Змінні стану ---
+        let balance = 0;
+        let dirtAmount = 100; // 100% бруду на початку
+        let isDragging = false;
+        let isFinished = false;
+        
+        let lastX = 0, lastY = 0;
+        let stopAudioTimeout;
+        let dragClone = null;
+
+        // Швидкість очищення: 
+        // 0.08 відсотка за один рух мишкою дає приблизно 20 секунд безперервного активного тертя.
+        const CLEAN_POWER_PER_TICK = 0.08; 
+
+        // --- Елементи DOM ---
+        const slotArea = document.getElementById('slot-area');
+        const ragOriginal = document.getElementById('rag-original');
+        const panelArea = document.getElementById('panel-area');
+        const dirtOverlay = document.getElementById('dirt-overlay');
+        const progressFill = document.getElementById('progress-fill');
+        const washSound = document.getElementById('wash-sound');
+        const balanceVal = document.getElementById('balance-val');
+let displayedProgress=0,targetProgress=0;
+function animateProgress(){displayedProgress+=(targetProgress-displayedProgress)*0.12;if(Math.abs(displayedProgress-targetProgress)<0.05)displayedProgress=targetProgress;progressFill.style.width=displayedProgress+'%';requestAnimationFrame(animateProgress);}animateProgress();
+
+        // --- Обробники подій для початку перетягування ---
+        slotArea.addEventListener('mousedown', startDrag);
+        slotArea.addEventListener('touchstart', startDrag, { passive: false });
+
+        function startDrag(e) {
+            if (isFinished) return;
+            e.preventDefault();
+            isDragging = true;
+
+            dragClone = document.createElement('img');
+            dragClone.src = ragOriginal.src;
+            dragClone.className = 'rag-dragging';
+            document.body.appendChild(dragClone);
+
+            ragOriginal.style.opacity = '0';
+
+            moveClone(e);
+
+            document.addEventListener('mousemove', onDrag);
+            document.addEventListener('mouseup', endDrag);
+            document.addEventListener('touchmove', onDrag, { passive: false });
+            document.addEventListener('touchend', endDrag);
+            document.addEventListener('mouseleave', endDrag);
+        }
+
+        function moveClone(e) {
+            let pos = getEventPos(e);
+            if (dragClone) {
+                dragClone.style.left = pos.x + 'px';
+                dragClone.style.top = pos.y + 'px';
+            }
+        }
+
+        // --- Логіка тертя ---
+        function onDrag(e) {
+            if (!isDragging || isFinished) return;
+            e.preventDefault(); 
+            
+            moveClone(e);
+
+            let pos = getEventPos(e);
+            let panelRect = panelArea.getBoundingClientRect();
+
+            // Перевіряємо, чи мишка/палець знаходяться над панеллю
+            if (pos.x >= panelRect.left && pos.x <= panelRect.right &&
+                pos.y >= panelRect.top && pos.y <= panelRect.bottom) {
+                
+                let dx = pos.x - lastX;
+                let dy = pos.y - lastY;
+                let dist = Math.sqrt(dx * dx + dy * dy);
+
+                // Якщо є мінімальний рух (користувач саме ТРЕ, а не тримає на місці)
+                if (dist > 2) { 
+                    processRubbing();
+                    lastX = pos.x;
+                    lastY = pos.y;
+                }
+            } else {
+                pauseSound();
+            }
+
+            // Зупиняємо звук, якщо рух мишки припинився (але клавіша ще затиснута)
+            clearTimeout(stopAudioTimeout);
+            stopAudioTimeout = setTimeout(pauseSound, 150);
+        }
+
+        function processRubbing() {
+            if (washSound.paused) {
+                washSound.play().catch(err => console.log("Audio prevented:", err));
+            }
+
+            // Віднімаємо фіксоване значення, щоб забезпечити рівномірність та стабільні ~20 сек.
+            dirtAmount -= CLEAN_POWER_PER_TICK;
+
+            if (dirtAmount <= 0) dirtAmount = 0;
+
+            updateVisuals();
+
+            if (dirtAmount === 0 && !isFinished) {
+                finishCleaning();
+            }
+        }
+
+        // --- Закінчення перетягування ---
+        function endDrag() {
+            if (!isDragging) return;
+            isDragging = false;
+            
+            if (dragClone) {
+                dragClone.remove();
+                dragClone = null;
+            }
+            
+            ragOriginal.style.opacity = '1';
+
+            document.removeEventListener('mousemove', onDrag);
+            document.removeEventListener('mouseup', endDrag);
+            document.removeEventListener('touchmove', onDrag);
+            document.removeEventListener('touchend', endDrag);
+            document.removeEventListener('mouseleave', endDrag);
+
+            pauseSound();
+        }
+
+        // --- Оновлення графіки (рівномірне заповнення) ---
+        function updateVisuals() {
+            let progress = 100 - dirtAmount;
+            
+            dirtOverlay.style.opacity = (dirtAmount / 100).toFixed(3);
+            targetProgress=progress;
+        }
+
+        // --- Завершення процесу миття ---
+        function finishCleaning() {
+            isFinished = true;
+            pauseSound();
+            endDrag();
+
+            // Збільшуємо баланс
+            animateMoney(5000);
+
+            // Через 2 секунди після очищення панель знову стає брудною
+            setTimeout(resetGame, 2000);
+        }
+
+        function resetGame() {
+            dirtAmount = 100;
+            isFinished = false;
+            updateVisuals();
+        }
+
+        // --- Допоміжні функції ---
+        function pauseSound() {
+            if (!washSound.paused) {
+                washSound.pause();
+            }
+        }
+
+        function getEventPos(e) {
+            if (e.touches && e.touches.length > 0) {
+                return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            }
+            return { x: e.clientX, y: e.clientY };
+        }
+    
+function animateMoney(amount){
+let start=balance,end=balance+amount,d=700,s=performance.now();
+function u(t){let p=Math.min((t-s)/d,1);balanceVal.innerText=Math.floor(start+(end-start)*p);if(p<1)requestAnimationFrame(u);else{balance=end;balanceVal.innerText=balance;balanceVal.classList.add('money-pop');setTimeout(()=>balanceVal.classList.remove('money-pop'),600);}}
+requestAnimationFrame(u);
+const e=document.createElement('div');e.className='money-float';e.innerText='+'+amount+'$';document.querySelector('.balance-box').appendChild(e);setTimeout(()=>e.remove(),1200);}
+
+</script>
+</body>
+</html>
